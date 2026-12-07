@@ -205,7 +205,7 @@
                     </div>
                 </div>
 
-                <!-- 開始計時與放大不同色的 +/- 1 分鐘微調 -->
+                <!-- 開始計時與放大不同色的 +/- 1 分鐘微調（-1分可增減提前抵達緩衝） -->
                 <div class="flex items-center gap-2">
                     <button id="btn-toggle-prewait" onclick="togglePreWaitTimer()" class="flex-1 py-3.5 px-3 rounded-xl bg-eye-elevated hover:bg-eye-border border border-eye-border text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
                         <i data-lucide="clock" class="w-4 h-4 text-eye-amber"></i>
@@ -700,6 +700,7 @@
             isHighway: false,
             highwayFee: 0,
             preWaitSeconds: 0,
+            earlyBufferSeconds: 0, // 提早抵達增加的額外緩衝秒數
             preWaitRunning: false,
             rideSeconds: 0,
             rideRunning: false,
@@ -830,7 +831,7 @@
         }
 
         function renderTopBoxes() {
-            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.midStopSeconds > 0;
+            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.earlyBufferSeconds > 0 || state.midStopSeconds > 0;
             const brandBox = document.getElementById('box-brand-reset');
             const bottomBrand = document.getElementById('brand-bottom-text');
             if (hasData) {
@@ -864,7 +865,7 @@
         }
 
         function handleBrandBoxClick() {
-            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.midStopSeconds > 0;
+            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.earlyBufferSeconds > 0 || state.midStopSeconds > 0;
             if (!hasData) {
                 showToast('目前無進行中行程資料');
                 return;
@@ -926,6 +927,7 @@
                 if (!raw) return;
                 const saved = JSON.parse(raw);
                 state = { ...state, ...saved };
+                state.earlyBufferSeconds = Math.max(0, Number(state.earlyBufferSeconds) || 0);
 
                 if (state.lastTickTimestamp) {
                     const deltaSec = Math.max(0, Math.floor((Date.now() - state.lastTickTimestamp) / 1000));
@@ -1026,10 +1028,46 @@
             renderStage();
         }
 
+        // -1分：優先扣減已等待秒數；若已等待為 0（或已扣完），則增加提早抵達緩衝秒數
         function adjustPreWaitSeconds(delta) {
-            state.preWaitSeconds = Math.max(0, state.preWaitSeconds + delta);
+            if (delta < 0) {
+                const dec = Math.abs(delta);
+                if (state.preWaitSeconds > 0) {
+                    const actualDec = Math.min(state.preWaitSeconds, dec);
+                    state.preWaitSeconds -= actualDec;
+                    const remainDec = dec - actualDec;
+                    if (remainDec > 0) {
+                        state.earlyBufferSeconds += remainDec;
+                    }
+                } else {
+                    state.earlyBufferSeconds += dec;
+                }
+            } else if (delta > 0) {
+                if (state.earlyBufferSeconds > 0) {
+                    const reduceEarly = Math.min(state.earlyBufferSeconds, delta);
+                    state.earlyBufferSeconds -= reduceEarly;
+                    const remainAdd = delta - reduceEarly;
+                    if (remainAdd > 0) {
+                        state.preWaitSeconds += remainAdd;
+                    }
+                } else {
+                    state.preWaitSeconds += delta;
+                }
+            }
+
             saveState();
             renderStage();
+            if (delta < 0 && state.earlyBufferSeconds > 0) {
+                const earlyMins = Math.round(state.earlyBufferSeconds / 60);
+                showToast(`提早緩衝 +${earlyMins} 分（累計緩衝 ${Math.round(getTotalBufferSeconds() / 60)} 分）`);
+            }
+        }
+
+        function getTotalBufferSeconds() {
+            const cfg = getActiveModeConfig();
+            const baseBufSec = Math.max(0, (cfg.bufferMins || 0) * 60);
+            const earlyBufSec = Math.max(0, state.earlyBufferSeconds || 0);
+            return baseBufSec + earlyBufSec;
         }
 
         // 點擊「客人上車」後跳出「是否走高速」提醒視窗
@@ -1268,11 +1306,13 @@
 
         function getTimeFees() {
             const cfg = getActiveModeConfig();
-            const bufferSec = Math.max(0, (cfg.bufferMins || 0) * 60);
+            const baseBufferSec = Math.max(0, (cfg.bufferMins || 0) * 60);
+            const earlyBufferSec = Math.max(0, state.earlyBufferSeconds || 0);
+            const totalBufferSec = baseBufferSec + earlyBufferSec;
             const perMinFee = cfg.waitPerMinFee || 5;
 
             // 未滿 1 分鐘不列入費用計算（滿 60 秒才計 1 分鐘）
-            const overtimeSec = Math.max(0, state.preWaitSeconds - bufferSec);
+            const overtimeSec = Math.max(0, state.preWaitSeconds - totalBufferSec);
             const overtimeMins = Math.floor(overtimeSec / 60);
             const midStopMins = Math.floor(Math.max(0, state.midStopSeconds) / 60);
 
@@ -1284,6 +1324,8 @@
 
             return {
                 bufferMins: cfg.bufferMins || 0,
+                earlyBufferMins: Math.round(earlyBufferSec / 60),
+                totalBufferSec,
                 perMinFee,
                 overtimeMins,
                 preWaitFee,
@@ -1318,7 +1360,8 @@
 
             const modeLabelMap = { reserved: '預約', ondemand: '隨時', store: '店家' };
             const modeLabel = modeLabelMap[state.bookingType] || '預約';
-            document.getElementById('chk-wait-detail').innerHTML = `等客超時（${modeLabel}緩衝<span class="font-num-serif">${timeFees.bufferMins}</span>分，超時 <span class="font-num-serif">${timeFees.overtimeMins}</span> 分）`;
+            const earlyLabel = timeFees.earlyBufferMins > 0 ? `+提早${timeFees.earlyBufferMins}分` : '';
+            document.getElementById('chk-wait-detail').innerHTML = `等客超時（${modeLabel}緩衝<span class="font-num-serif">${timeFees.bufferMins}</span>分${earlyLabel}，超時 <span class="font-num-serif">${timeFees.overtimeMins}</span> 分）`;
             document.getElementById('chk-wait-fee').textContent = `$${timeFees.preWaitFee}`;
 
             document.getElementById('chk-midstop-detail').innerHTML = `中途上下車停等（累計 <span class="font-num-serif">${timeFees.midStopMins}</span> 分）`;
@@ -1512,10 +1555,10 @@
                 document.getElementById('wait-fee-display').textContent = timeFees.preWaitFee;
                 document.getElementById('wait-overtime-mins').innerHTML = `超時 <span class="font-num-serif">${timeFees.overtimeMins}</span> 分鐘`;
 
-                const bufTotal = timeFees.bufferMins * 60;
                 const badgeEl = document.getElementById('wait-buffer-badge');
-                if (state.preWaitSeconds <= bufTotal) {
-                    badgeEl.innerHTML = `緩衝剩餘 <span class="font-num-serif">${formatMMSS(bufTotal - state.preWaitSeconds)}</span>`;
+                const earlyTag = timeFees.earlyBufferMins > 0 ? `（含提早+${timeFees.earlyBufferMins}分）` : '';
+                if (state.preWaitSeconds <= timeFees.totalBufferSec) {
+                    badgeEl.innerHTML = `緩衝剩餘 <span class="font-num-serif">${formatMMSS(timeFees.totalBufferSec - state.preWaitSeconds)}</span>${earlyTag}`;
                     badgeEl.className = 'text-xs px-2 py-0.5 rounded-md bg-eye-elevated text-eye-amber font-medium';
                 } else {
                     badgeEl.innerHTML = `已超時（每滿1分 <span class="font-num-serif">$${timeFees.perMinFee}</span>）`;
@@ -1548,7 +1591,8 @@
                     document.getElementById('ride-over-rule').innerHTML = `超過後 <span class="font-num-serif text-eye-text">$${cfg.baseFee} + $${cfg.perKmFee}/km</span>（公里數無條件進位）`;
                     document.getElementById('ride-extra-rule').textContent = 'GPS精度放寬+10% · 有效里程補償+1.5%';
                     const mLabel = state.bookingType === 'reserved' ? '預約' : '隨時';
-                    document.getElementById('passenger-wait-note').innerHTML = `停等／超時 $${cfg.waitPerMinFee}/分（未滿1分不計·合計未滿$10不收） · ${mLabel}緩衝 <span class="font-num-serif">${cfg.bufferMins}</span> 分鐘`;
+                    const earlyStr = timeFees.earlyBufferMins > 0 ? `+提早${timeFees.earlyBufferMins}分` : '';
+                    document.getElementById('passenger-wait-note').innerHTML = `停等／超時 $${cfg.waitPerMinFee}/分（未滿1分不計·合計未滿$10不收） · ${mLabel}緩衝 <span class="font-num-serif">${cfg.bufferMins}</span> 分${earlyStr}`;
                 }
 
                 const dot = document.getElementById('ride-status-dot');
@@ -1721,6 +1765,7 @@
                 isHighway: false,
                 highwayFee: 0,
                 preWaitSeconds: 0,
+                earlyBufferSeconds: 0,
                 preWaitRunning: false,
                 rideSeconds: 0,
                 rideRunning: false,
