@@ -143,86 +143,89 @@
     <main class="flex-1 min-h-0 overflow-y-auto max-w-md w-full mx-auto px-3.5 pt-2 pb-3 flex flex-col">
 
         <!-- ============================================================
-             階段一：等待接客（向上靠齊、精簡空白）
+             階段一：等待接客（上方緊湊排版、客人上車推到底部）
              ============================================================ -->
-        <div id="stage-waiting" class="flex flex-col justify-start gap-2">
-            <!-- 派單輸入（含輸入成功視覺回饋） -->
-            <div id="dispatcher-card" class="bg-eye-card border border-eye-border rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 transition-colors">
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <label for="input-dispatcher" class="text-xs font-bold text-eye-muted">派單</label>
-                    <span id="dispatcher-saved-badge" class="hidden px-1.5 py-0.5 rounded bg-eye-sageBg border border-eye-sage/60 text-[10px] font-bold text-eye-sage">✓ 已記錄</span>
-                </div>
-                <input type="text" id="input-dispatcher" placeholder="例如：肋眼三分熟" oninput="updateDispatcherName()" onchange="confirmDispatcherSaved()" onkeydown="handleDispatcherKeydown(event)" class="flex-1 min-w-0 bg-eye-bg border border-eye-border focus:border-eye-sage rounded-xl px-3 py-1 text-sm font-bold text-eye-text focus:outline-none transition-colors">
-                <button type="button" onclick="clearDispatcherName()" class="px-2.5 py-1 rounded-lg bg-eye-elevated text-[11px] font-bold text-eye-muted hover:text-eye-text shrink-0">清除</button>
-            </div>
-
-            <!-- 第一層：叫車類型選擇（預約 / 隨時 / 店家） -->
-            <div class="space-y-1">
-                <div class="flex items-center justify-between px-0.5">
-                    <span class="text-xs font-bold text-eye-muted">1. 選擇叫車類型</span>
-                    <span id="mode-rate-hint" class="text-[11px] text-eye-muted">預約緩衝 <span class="font-num-serif">5</span> 分 · 超時 <span class="font-num-serif">$5</span>/分</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <button id="btn-type-reserved" onclick="setBookingType('reserved')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-amberBg border-eye-amber text-eye-text">
-                        <span class="font-bold text-sm">預約</span>
-                        <i data-lucide="calendar-clock" class="w-4 h-4 text-eye-amber shrink-0"></i>
-                    </button>
-
-                    <button id="btn-type-ondemand" onclick="setBookingType('ondemand')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
-                        <span class="font-bold text-sm">隨時</span>
-                        <i data-lucide="zap" class="w-4 h-4 text-eye-slateBlue shrink-0"></i>
-                    </button>
-
-                    <button id="btn-type-store" onclick="setBookingType('store')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
-                        <span class="font-bold text-sm">店家</span>
-                        <i data-lucide="store" class="w-4 h-4 text-eye-sage shrink-0"></i>
-                    </button>
-                </div>
-            </div>
-
-            <!-- 第二層：抵達上車點等客計時器（緊湊橫向雙欄，無即時金額） -->
-            <div class="bg-eye-card border border-eye-border rounded-2xl p-2.5 flex flex-col gap-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-eye-muted">2. 到上車點等客計時</span>
-                    <span id="wait-buffer-badge" class="text-xs px-2 py-0.5 rounded-md bg-eye-elevated text-eye-amber font-medium">
-                        緩衝剩餘 <span class="font-num-serif">05:00</span>
-                    </span>
-                </div>
-
-                <div class="flex items-end justify-between gap-2 py-0.5">
-                    <div>
-                        <div class="text-[11px] text-eye-muted leading-none">已等待時間</div>
-                        <div id="wait-timer-display" class="font-mono text-3xl font-extrabold tracking-tight text-eye-text leading-tight mt-0.5">00:00</div>
+        <div id="stage-waiting" class="flex-1 flex flex-col gap-2">
+            <!-- 上半部緊湊區塊 -->
+            <div class="flex flex-col gap-2">
+                <!-- 派單輸入（含輸入成功視覺回饋） -->
+                <div id="dispatcher-card" class="bg-eye-card border border-eye-border rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 transition-colors">
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <label for="input-dispatcher" class="text-xs font-bold text-eye-muted">派單</label>
+                        <span id="dispatcher-saved-badge" class="hidden px-1.5 py-0.5 rounded bg-eye-sageBg border border-eye-sage/60 text-[10px] font-bold text-eye-sage">✓ 已記錄</span>
                     </div>
-                    <div class="text-right">
-                        <div class="text-[11px] text-eye-muted leading-none">等客超時</div>
-                        <div id="wait-overtime-mins" class="text-sm font-bold text-eye-amber leading-tight mt-1">超時 <span class="font-num-serif">0</span> 分鐘</div>
+                    <input type="text" id="input-dispatcher" placeholder="例如：肋眼三分熟" oninput="updateDispatcherName()" onchange="confirmDispatcherSaved()" onkeydown="handleDispatcherKeydown(event)" class="flex-1 min-w-0 bg-eye-bg border border-eye-border focus:border-eye-sage rounded-xl px-3 py-1 text-sm font-bold text-eye-text focus:outline-none transition-colors">
+                    <button type="button" onclick="clearDispatcherName()" class="px-2.5 py-1 rounded-lg bg-eye-elevated text-[11px] font-bold text-eye-muted hover:text-eye-text shrink-0">清除</button>
+                </div>
+
+                <!-- 第一層：叫車類型選擇（預約 / 隨時 / 店家） -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between px-0.5">
+                        <span class="text-xs font-bold text-eye-muted">1. 選擇叫車類型</span>
+                        <span id="mode-rate-hint" class="text-[11px] text-eye-muted">預約緩衝 <span class="font-num-serif">5</span> 分 · 超時 <span class="font-num-serif">$5</span>/分</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btn-type-reserved" onclick="setBookingType('reserved')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-amberBg border-eye-amber text-eye-text">
+                            <span class="font-bold text-sm">預約</span>
+                            <i data-lucide="calendar-clock" class="w-4 h-4 text-eye-amber shrink-0"></i>
+                        </button>
+
+                        <button id="btn-type-ondemand" onclick="setBookingType('ondemand')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
+                            <span class="font-bold text-sm">隨時</span>
+                            <i data-lucide="zap" class="w-4 h-4 text-eye-slateBlue shrink-0"></i>
+                        </button>
+
+                        <button id="btn-type-store" onclick="setBookingType('store')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
+                            <span class="font-bold text-sm">店家</span>
+                            <i data-lucide="store" class="w-4 h-4 text-eye-sage shrink-0"></i>
+                        </button>
                     </div>
                 </div>
 
-                <!-- 開始計時與放大不同色的 +/- 1 分鐘微調 -->
-                <div class="flex items-center gap-2">
-                    <button id="btn-toggle-prewait" onclick="togglePreWaitTimer()" class="flex-1 py-2.5 px-3 rounded-xl bg-eye-elevated hover:bg-eye-border border border-eye-border text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
-                        <i data-lucide="clock" class="w-4 h-4 text-eye-amber"></i>
-                        <span id="btn-toggle-prewait-text">開始計時</span>
-                    </button>
-                    <button onclick="adjustPreWaitSeconds(-60)" class="py-2.5 px-3.5 rounded-xl bg-eye-roseBg hover:bg-eye-rose/25 border border-eye-rose/70 text-sm font-num-serif font-extrabold text-eye-rose active:scale-95 transition">-1分</button>
-                    <button onclick="adjustPreWaitSeconds(60)" class="py-2.5 px-3.5 rounded-xl bg-eye-sageBg hover:bg-eye-sage/25 border border-eye-sage/70 text-sm font-num-serif font-extrabold text-eye-sage active:scale-95 transition">+1分</button>
-                </div>
-            </div>
+                <!-- 第二層：抵達上車點等客計時器（緊湊橫向雙欄，無即時金額） -->
+                <div class="bg-eye-card border border-eye-border rounded-2xl p-2.5 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-eye-muted">2. 到上車點等客計時</span>
+                        <span id="wait-buffer-badge" class="text-xs px-2 py-0.5 rounded-md bg-eye-elevated text-eye-amber font-medium">
+                            緩衝剩餘 <span class="font-num-serif">05:00</span>
+                        </span>
+                    </div>
 
-            <!-- 開車音樂頻道導流區（緊湊單列） -->
-            <button type="button" onclick="openTokyoFlowBeats()" class="w-full py-2 px-3 rounded-xl bg-eye-card hover:bg-eye-elevated border border-eye-border text-eye-text flex items-center justify-between gap-2 transition active:scale-[0.99]">
-                <div class="flex items-center gap-2 min-w-0">
-                    <i data-lucide="music" class="w-4 h-4 text-eye-amber shrink-0"></i>
-                    <span class="text-xs font-bold text-eye-text truncate">開車音樂 · @Tokyo-FlowBeats</span>
-                    <span class="text-[10px] text-eye-muted truncate hidden xs:inline">免費</span>
+                    <div class="flex items-end justify-between gap-2 py-0.5">
+                        <div>
+                            <div class="text-[11px] text-eye-muted leading-none">已等待時間</div>
+                            <div id="wait-timer-display" class="font-mono text-3xl font-extrabold tracking-tight text-eye-text leading-tight mt-0.5">00:00</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] text-eye-muted leading-none">等客超時</div>
+                            <div id="wait-overtime-mins" class="text-sm font-bold text-eye-amber leading-tight mt-1">超時 <span class="font-num-serif">0</span> 分鐘</div>
+                        </div>
+                    </div>
+
+                    <!-- 開始計時與放大不同色的 +/- 1 分鐘微調 -->
+                    <div class="flex items-center gap-2">
+                        <button id="btn-toggle-prewait" onclick="togglePreWaitTimer()" class="flex-1 py-2.5 px-3 rounded-xl bg-eye-elevated hover:bg-eye-border border border-eye-border text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                            <i data-lucide="clock" class="w-4 h-4 text-eye-amber"></i>
+                            <span id="btn-toggle-prewait-text">開始計時</span>
+                        </button>
+                        <button onclick="adjustPreWaitSeconds(-60)" class="py-2.5 px-3.5 rounded-xl bg-eye-roseBg hover:bg-eye-rose/25 border border-eye-rose/70 text-sm font-num-serif font-extrabold text-eye-rose active:scale-95 transition">-1分</button>
+                        <button onclick="adjustPreWaitSeconds(60)" class="py-2.5 px-3.5 rounded-xl bg-eye-sageBg hover:bg-eye-sage/25 border border-eye-sage/70 text-sm font-num-serif font-extrabold text-eye-sage active:scale-95 transition">+1分</button>
+                    </div>
                 </div>
-                <i data-lucide="external-link" class="w-4 h-4 text-eye-muted shrink-0"></i>
-            </button>
+
+                <!-- 開車音樂頻道導流區（緊湊單列） -->
+                <button type="button" onclick="openTokyoFlowBeats()" class="w-full py-2 px-3 rounded-xl bg-eye-card hover:bg-eye-elevated border border-eye-border text-eye-text flex items-center justify-between gap-2 transition active:scale-[0.99]">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="music" class="w-4 h-4 text-eye-amber shrink-0"></i>
+                        <span class="text-xs font-bold text-eye-text truncate">開車音樂 · @Tokyo-FlowBeats</span>
+                        <span class="text-[10px] text-eye-muted truncate hidden xs:inline">免費</span>
+                    </div>
+                    <i data-lucide="external-link" class="w-4 h-4 text-eye-muted shrink-0"></i>
+                </button>
+            </div>
 
             <!-- 底部全寬大按鈕：客人上車 -->
-            <button onclick="handlePassengerBoard()" class="w-full py-3 rounded-2xl bg-eye-sageBg hover:bg-eye-sage/30 border-2 border-eye-sage text-eye-text font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
+            <button onclick="handlePassengerBoard()" class="mt-auto w-full py-3.5 rounded-2xl bg-eye-sageBg hover:bg-eye-sage/30 border-2 border-eye-sage text-eye-text font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
                 <i data-lucide="user-check" class="w-5 h-5 text-eye-sage"></i>
                 <span>客人上車</span>
             </button>
