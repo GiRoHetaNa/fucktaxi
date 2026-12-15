@@ -773,9 +773,9 @@
             if (distMeters < 8) return;
             if (rawDistKm > 1.5 && elapsedSec < 2) return;
 
-            // 有效位移套用 +1.5% 里程補償
+            // 有效位移套用 +1.5% 里程補償；全程保留原始精度，只在顯示時才四捨五入
             const compensatedKm = rawDistKm * GPS_MILEAGE_COMPENSATION;
-            state.gpsDistanceKm = Number((state.gpsDistanceKm + compensatedKm).toFixed(2));
+            state.gpsDistanceKm = state.gpsDistanceKm + compensatedKm;
             state.lastGpsPoint = { lat: latitude, lng: longitude, ts: now };
             saveState();
             renderTopBoxes();
@@ -1112,7 +1112,7 @@
             const displayKm = !isNaN(distInputVal) && distInputVal > 0
                 ? distInputVal
                 : (state.gpsEnabled ? state.gpsDistanceKm : 0);
-            document.getElementById('summary-trip-km').textContent = `${Number(displayKm || 0).toFixed(1)} km`;
+            document.getElementById('summary-trip-km').textContent = `${Number(displayKm || 0).toFixed(2)} km`;
         }
 
         function startCheckoutStep1() {
@@ -1134,7 +1134,8 @@
 
             const distInput = document.getElementById('input-distance');
             if (state.gpsEnabled && state.gpsDistanceKm > 0) {
-                distInput.value = state.gpsDistanceKm.toFixed(1);
+                // 保留到公尺精度，避免 2.04km 被取成 2.0km 少算一級車資
+                distInput.value = parseFloat(state.gpsDistanceKm.toFixed(3));
             }
             previewStep1Distance();
             updateTripSummaryBox();
