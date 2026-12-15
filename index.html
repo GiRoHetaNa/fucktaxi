@@ -1418,9 +1418,11 @@
             const kmText = distRes.rawKm > 0
                 ? (Number.isInteger(distRes.rawKm) ? String(distRes.rawKm) : distRes.rawKm.toFixed(1))
                 : String(distRes.billedKm);
-            const hwText = state.isHighway ? '高' : '普';
             const totalWaitMins = timeFees.overtimeMins + timeFees.midStopMins;
-            const parts = [kmText, String(totalFare), hwText, `等${totalWaitMins}`];
+            const parts = [kmText, String(totalFare)];
+            if (state.isHighway) parts.push('高');
+            if (totalWaitMins > 0) parts.push(`等${totalWaitMins}`);
+            if (state.bookingType === 'store') parts.push('店', `回${distRes.rebate || 0}`);
             if (state.dispatcherName) {
                 parts.unshift(state.dispatcherName);
             }
