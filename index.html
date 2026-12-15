@@ -1190,25 +1190,25 @@
                 }
 
                 if (km > 48) {
-                    const extraKm = Math.max(0, ceilKm - 48);
+                    // 破48km整段換起跳價：190 + 進位公里 × 20（全部里程都算）
                     return {
                         rawKm: km,
                         billedKm: ceilKm,
-                        fare: cfg.over48Start + extraKm * cfg.over48Step,
+                        fare: cfg.over48Start + ceilKm * cfg.over48Step,
                         rebate: cfg.over48Rebate,
-                        detail: `店家破<span class="font-num-serif">48km</span>（<span class="font-num-serif">${cfg.over48Start} + 進位${extraKm}km × ${cfg.over48Step}</span>）`,
+                        detail: `店家破<span class="font-num-serif">48km</span>（<span class="font-num-serif">${cfg.over48Start} + 進位${ceilKm}km × ${cfg.over48Step}</span>）`,
                         isMinTier: false
                     };
                 }
 
                 if (km > 28) {
-                    const extraKm = Math.max(0, ceilKm - 28);
+                    // 破28km整段換起跳價：140 + 進位公里 × 20（全部里程都算）
                     return {
                         rawKm: km,
                         billedKm: ceilKm,
-                        fare: cfg.over28Start + extraKm * cfg.over28Step,
+                        fare: cfg.over28Start + ceilKm * cfg.over28Step,
                         rebate: cfg.over28Rebate,
-                        detail: `店家破<span class="font-num-serif">28km</span>（<span class="font-num-serif">${cfg.over28Start} + 進位${extraKm}km × ${cfg.over28Step}</span>）`,
+                        detail: `店家破<span class="font-num-serif">28km</span>（<span class="font-num-serif">${cfg.over28Start} + 進位${ceilKm}km × ${cfg.over28Step}</span>）`,
                         isMinTier: false
                     };
                 }
