@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>腦殘司機救星</title>
+    <title>腦殘司機救星（結帳寄信測試版）</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入 Google Fonts: Noto Sans TC、Noto Serif TC 與 JetBrains Mono -->
@@ -504,6 +504,22 @@
 
             <!-- 分頁 B：費率修改 -->
             <div id="panel-main-rates" class="hidden p-4 overflow-y-auto space-y-3 text-xs flex-1">
+                <!-- 結帳寄信資料收集（測試版） -->
+                <div class="p-3 rounded-xl bg-eye-bg border border-eye-border space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-eye-text">結帳寄信收集資料（測試）</span>
+                        <label class="flex items-center gap-1.5 text-eye-muted">
+                            <input type="checkbox" id="cfg-email-enabled" onchange="saveEmailTestConfigFromUI()" class="w-4 h-4">
+                            <span>啟用（預設開）</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="block text-eye-muted mb-1">收件人 Email</label>
+                        <input type="email" id="cfg-email-to" onchange="saveEmailTestConfigFromUI()" class="w-full bg-eye-card border border-eye-border rounded-xl px-3 py-2 text-eye-text" placeholder="收件人 Email">
+                    </div>
+                    <p class="text-[11px] text-eye-muted leading-relaxed">司機有親手輸入／修改里程才寄；里程 1 公里內不寄。內容含 GPS 里程、手動里程、差異與回報文字。快捷公里按鈕不算手動輸入。</p>
+                </div>
+
                 <!-- 三種模式分頁 -->
                 <div class="grid grid-cols-3 gap-1.5">
                     <button id="rate-tab-reserved" onclick="switchRateTab('reserved')" class="py-2 rounded-xl text-xs font-bold bg-eye-amberBg border border-eye-amber text-eye-amber">預約</button>
@@ -708,12 +724,49 @@
         let currentCheckoutTotal = 100;
         let webWatchId = null;
 
+        // 結帳寄信收集資料（測試版）：司機手動輸入里程才觸發，1 公里內忽略
+        const EMAIL_TEST_KEY = 'driver_savior_email_test_v1';
+        let emailTestConfig = { enabled: true, to: 'srdgntust@gmail.com' };
+        let distanceTypedByDriver = false;
+        let gpsAutofillKm = null;
+        let pendingDataEmail = null;
+
+        function loadEmailTestConfig() {
+            try {
+                const raw = localStorage.getItem(EMAIL_TEST_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    emailTestConfig = {
+                        enabled: parsed.enabled !== false,
+                        to: (parsed.to || '').trim()
+                    };
+                }
+            } catch (e) {}
+            const enEl = document.getElementById('cfg-email-enabled');
+            const toEl = document.getElementById('cfg-email-to');
+            if (enEl) enEl.checked = emailTestConfig.enabled;
+            if (toEl) toEl.value = emailTestConfig.to;
+        }
+
+        function saveEmailTestConfigFromUI() {
+            const enEl = document.getElementById('cfg-email-enabled');
+            const toEl = document.getElementById('cfg-email-to');
+            emailTestConfig = {
+                enabled: enEl ? enEl.checked : true,
+                to: toEl ? toEl.value.trim() : emailTestConfig.to
+            };
+            try { localStorage.setItem(EMAIL_TEST_KEY, JSON.stringify(emailTestConfig)); } catch (e) {}
+        }
+
         const STATE_KEY = 'driver_savior_state_web_v1';
         const HISTORY_KEY = 'driver_savior_history_v1';
         const RATES_KEY = 'driver_savior_rates_v1';
 
         window.onload = function () {
             lucide.createIcons();
+            loadEmailTestConfig();
+            const distTrackEl = document.getElementById('input-distance');
+            if (distTrackEl) distTrackEl.addEventListener('input', () => { distanceTypedByDriver = true; });
             loadRatesConfig();
             loadState();
             const dispEl = document.getElementById('input-dispatcher');
@@ -1133,9 +1186,12 @@
             renderStage();
 
             const distInput = document.getElementById('input-distance');
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
             if (state.gpsEnabled && state.gpsDistanceKm > 0) {
                 // 保留到公尺精度，避免 2.04km 被取成 2.0km 少算一級車資
                 distInput.value = parseFloat(state.gpsDistanceKm.toFixed(3));
+                gpsAutofillKm = parseFloat(state.gpsDistanceKm.toFixed(3));
             }
             previewStep1Distance();
             updateTripSummaryBox();
@@ -1161,6 +1217,7 @@
         }
 
         function setQuickDistance(km) {
+            distanceTypedByDriver = false;
             document.getElementById('input-distance').value = km;
             previewStep1Distance();
             updateTripSummaryBox();
@@ -1461,6 +1518,30 @@
             const paid = parseInt(document.getElementById('input-paid').value) || currentCheckoutTotal;
             const reportText = buildReportText(distRes, timeFees, currentCheckoutTotal);
 
+            // 資料收集判斷要在重設前抓 GPS 里程與手動旗標
+            const manualKm = Math.max(0, parseFloat(rawDist) || 0);
+            const gpsKm = (state.gpsEnabled && state.gpsDistanceKm > 0)
+                ? parseFloat(state.gpsDistanceKm.toFixed(3)) : null;
+            pendingDataEmail = null;
+            if (emailTestConfig.enabled && distanceTypedByDriver && manualKm > 1) {
+                const diffKm = gpsKm !== null ? parseFloat((manualKm - gpsKm).toFixed(3)) : null;
+                const diffPct = (gpsKm !== null && gpsKm > 0)
+                    ? `${((manualKm - gpsKm) / gpsKm * 100).toFixed(2)}%` : '—';
+                const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+                pendingDataEmail = {
+                    to: emailTestConfig.to || '',
+                    subject: `里程資料 ${manualKm}km（GPS ${gpsKm !== null ? gpsKm + 'km' : '無'}）`,
+                    body: [
+                        '行程資料收集（手動輸入里程）',
+                        `時間：${nowStr}`,
+                        `回報：${reportText}`,
+                        `GPS里程：${gpsKm !== null ? gpsKm + ' km' : '無（GPS未開或無里程）'}`,
+                        `手動里程：${manualKm} km`,
+                        `差異：${diffKm !== null ? diffKm + ' km（' + diffPct + '）' : '—'}`
+                    ].join('\n')
+                };
+            }
+
             await copyTextToClipboard(reportText);
 
             const modeLabelMap = { reserved: '預約', ondemand: '隨時', store: '店家' };
@@ -1492,13 +1573,23 @@
             executeResetTrip(false);
             updateHeaderStats();
 
-            document.getElementById('copied-preview-text').textContent = `已複製：${reportText}`;
+            document.getElementById('copied-preview-text').textContent = pendingDataEmail
+                ? `已複製：${reportText}（按下方按鈕後打開郵件寄出資料）`
+                : `已複製：${reportText}`;
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
             document.getElementById('left-behind-modal').classList.remove('hidden');
         }
 
         function closeLeftBehindModal() {
             document.getElementById('left-behind-modal').classList.add('hidden');
             showToast('已準備下一趟');
+            if (pendingDataEmail) {
+                const mail = pendingDataEmail;
+                pendingDataEmail = null;
+                const url = `mailto:${encodeURIComponent(mail.to)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+                window.location.href = url;
+            }
         }
 
         function formatMMSS(sec) {
@@ -1638,6 +1729,7 @@
                 tabHist.className = 'py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted';
                 panelHist.classList.add('hidden');
                 panelRates.classList.remove('hidden');
+                loadEmailTestConfig();
                 switchRateTab(state.bookingType || 'reserved');
             } else {
                 tabHist.className = 'py-2 rounded-xl text-xs font-bold bg-eye-sageBg border border-eye-sage text-eye-sage';
@@ -1744,6 +1836,8 @@
         }
 
         function executeResetTrip(notify) {
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
             stopWebGpsWatch();
             state = {
                 stage: 'waiting',
